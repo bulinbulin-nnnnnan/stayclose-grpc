@@ -1,0 +1,64 @@
+syntax = "proto3";
+
+package stayclose.reminder.v1;
+
+option go_package = "github.com/bulinbulin-nnnnnan/stayclose-grpc/reminder";
+
+// Event 描述关系下的一个提醒事项（节日、纪念日、周期事项或一次性事项）。
+message Event {
+  uint64 event_id = 1;
+  string kind = 2;         // memorial / festival / periodic / once
+  string title = 3;
+  string recurrence = 4;   // none / weekly / monthly / yearly
+  string event_date = 5;   // YYYY-MM-DD，一次性或按年重复的基准日期
+  int32 weekday = 6;       // 0=周日 … 6=周六，仅 weekly 有效
+  int32 day_of_month = 7;  // 1-31，仅 monthly 有效
+  bool remind = 8;
+  string remind_time = 9;  // HH:MM
+  int32 advance_days = 10;
+  bool enabled = 11;
+}
+
+// Relation 是排程所需的完整数据快照，reminder 不读取 api 的数据库。
+message Relation {
+  uint64 user_id = 1;
+  uint64 relation_id = 2;
+  string name = 3;
+  string email = 4;                 // 未绑定时为空，reminder 只在小程序内可见
+  string likes = 5;
+  string birthday = 6;              // YYYY-MM-DD，可为空
+  bool birthday_remind = 7;
+  int32 birthday_advance_days = 8;
+  string birthday_remind_time = 9;  // HH:MM
+  int64 version = 10;               // relation.updated_at 的 UnixMilli
+  string timezone = 11;             // 例如 Asia/Shanghai
+  repeated Event events = 12;
+}
+
+message ScheduleRequest {
+  Relation relation = 1;
+}
+
+message ScheduleResponse {
+  int32 scheduled = 1;  // 本次写入的下一期任务数量
+  bool skipped = 2;     // 版本过旧或关系已取消时为 true
+}
+
+message CancelRequest {
+  uint64 user_id = 1;
+  uint64 relation_id = 2;
+  uint64 event_id = 3;  // 0 表示取消整段关系的全部任务
+  int64 version = 4;    // 取消时的 relation.updated_at UnixMilli
+}
+
+message CancelResponse {
+  int32 cancelled = 1;
+  bool skipped = 2;
+}
+
+service ReminderService {
+  // Schedule 以「替换」语义写入某段关系的提醒任务：先移除该关系旧任务，再按下一次触发时间写入新任务。
+  rpc Schedule(ScheduleRequest) returns (ScheduleResponse);
+  // Cancel 取消某段关系（或其中某个事项）的全部待触发任务。
+  rpc Cancel(CancelRequest) returns (CancelResponse);
+}
