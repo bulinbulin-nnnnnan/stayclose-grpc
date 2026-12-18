@@ -31,4 +31,4 @@ go mod tidy
 
 ## 模块引用
 
-`stayclose-api` 和 `stayclose-reminder` 通过 `go.mod` 的 `require` 引用本模块。当前父目录开发使用 `replace` 指向本地 `../stayclose-grpc`；发布到 GitHub 后删除 `replace`。
+`stayclose-api` 和 `stayclose-reminder` 通过 `go.mod` 的 `require` 引用本模块。若需要父目录本地联调，可临时增加 `replace` 指向 `../stayclose-grpc`，提交或发布前应删除。
